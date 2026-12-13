@@ -6,10 +6,9 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 const assert = (await import("node:assert/strict")).default;
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)); // .../src
-const ROOT = path.dirname(HERE);                            // 仓库根
-const EXT = path.join(ROOT, "extension");                   // 产物目录
-
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.dirname(HERE);
+const EXT = path.join(ROOT, "extension");
 const code = await fs.readFile(path.join(EXT, "content-main.js"), "utf8");
 const manifest = JSON.parse(await fs.readFile(path.join(EXT, "manifest.json"), "utf8"));
 const bridgeSrc = await fs.readFile(path.join(EXT, "extension-bridge.js"), "utf8");
@@ -188,12 +187,37 @@ check("mixed-quote-post-ids", () => {
 // 扩展产物结构 + 桥 ACK / 后台超时保护
 check("extension-structure", () => {
   assert(code.includes("const EXT_MODE = true;"), "EXT_MODE 未切换");
-  assert.equal(manifest.version, "1.3.0");
+  assert.equal(manifest.version, "1.4.0");
   assert(manifest.permissions.includes("downloads"));
+  assert(manifest.permissions.includes("storage"), "缺少 storage 权限（自愈签名去重依赖它）");
   assert(manifest.background && manifest.background.service_worker === "extension-background.js");
   assert.deepEqual(manifest.content_scripts.map((c) => c.world), ["MAIN", "ISOLATED"]);
   assert(bridgeSrc.includes("EGO_DL_ACK") && bridgeSrc.includes("DL_MARKER"), "桥缺少 ACK/marker");
   assert(bgSrc.includes("withTimeout") && bgSrc.includes("startDownload"), "后台缺少超时/兼容层");
+});
+
+// 自愈：快照采集字段完整（下次适配所需的一切都在）
+check("selfheal-snapshot-fields", () => {
+  const { collectSnapshot } = D.debug;
+  assert(typeof collectSnapshot === "function", "collectSnapshot 未暴露");
+  const snap = collectSnapshot();
+  for (const k of ["version", "capturedAt", "url", "articleCount", "recognizedCount",
+                   "groupCount", "testidFreqSorted", "articleTestids", "firstArticleHTML",
+                   "firstGroupHTML", "ariaLabels", "statusLinks"]) {
+    assert(k in snap, "快照缺字段 " + k);
+  }
+  assert.equal(snap.version, "1.4.0");
+  assert(Array.isArray(snap.testidFreqSorted) && Array.isArray(snap.ariaLabels));
+});
+
+// 自愈：桥/后台都认得 EGO_SNAPSHOT 消息，且后台有结构签名去重
+check("selfheal-pipeline", () => {
+  assert(bridgeSrc.includes("EGO_SNAPSHOT") && bridgeSrc.includes("EGO_SNAPSHOT_RESULT"), "桥未转快照/回执");
+  assert(bgSrc.includes('msg.type === "EGO_SNAPSHOT"'), "后台未处理快照");
+  assert(bgSrc.includes("snapshotSignature") && bgSrc.includes("egoSelfHealSig"), "后台缺签名去重");
+  assert(bgSrc.includes("chrome.storage.local"), "后台未用持久存储存签名");
+  assert(code.includes("EGO_SNAPSHOT") && code.includes("maybeSelfHeal"), "MAIN 未发快照/未做误报防护");
+  assert(code.includes("D.snapFailStreak < 5"), "缺少连续失败确认（防首屏误报）");
 });
 
 console.log("SELFTEST_PASS " + cases.length + "/" + cases.length);
