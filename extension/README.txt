@@ -1,8 +1,9 @@
-X 帖子媒体一键下载 — MV3 扩展 v1.3.0
+X 帖子媒体一键下载 — MV3 扩展 v1.4.0
 
-v1.3.0 (2026-12-13): 适配 X 撤销全部 data-testid 的改版。
-按钮定位改为语义锚点（article + role=group + href + aria-label），
-命名时间改用推文 ID snowflake 反推；新旧 DOM 双兼容。
+v1.4.0 (2026-12-13): 新增自愈 —— X 若再次改版导致认不出推文，
+自动把当前 DOM 结构快照存到「下载目录/X媒体/诊断/」，
+方便据此快速适配。同一种结构只留一份，不会刷屏。
+v1.3.0: 适配 X 撤销全部 data-testid 的改版（语义锚点 + snowflake 反推时间）。
 
 安装（ego / Chrome / Edge 通用）:
 1. 打开 chrome://extensions （ego 里地址栏输入即可）
