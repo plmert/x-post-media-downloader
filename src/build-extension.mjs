@@ -39,9 +39,9 @@ const manifest = {
   manifest_version: 3,
   name: "X 帖子媒体一键下载",
   short_name: "XMediaBtn",
-  version: "1.3.0",
-  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存原始格式最高清图片与最高码率视频。适配 2026-12 X 撤销 data-testid 改版。",
-  permissions: ["downloads"],
+  version: "1.4.0",
+  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存原始格式最高清图片与最高码率视频。v1.4.0 新增自愈：X 再改版时自动留 DOM 快照。",
+  permissions: ["downloads", "storage"],
   host_permissions: [],
   background: { service_worker: "extension-background.js" },
   content_scripts: [
@@ -64,10 +64,11 @@ const manifest = {
 await fs.writeFile(path.join(EXT, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
 
 const readme =
-  "X 帖子媒体一键下载 — MV3 扩展 v1.3.0\n\n" +
-  "v1.3.0 (2026-12-13): 适配 X 撤销全部 data-testid 的改版。\n" +
-  "按钮定位改为语义锚点（article + role=group + href + aria-label），\n" +
-  "命名时间改用推文 ID snowflake 反推；新旧 DOM 双兼容。\n\n" +
+  "X 帖子媒体一键下载 — MV3 扩展 v1.4.0\n\n" +
+  "v1.4.0 (2026-12-13): 新增自愈 —— X 若再次改版导致认不出推文，\n" +
+  "自动把当前 DOM 结构快照存到「下载目录/X媒体/诊断/」，\n" +
+  "方便据此快速适配。同一种结构只留一份，不会刷屏。\n" +
+  "v1.3.0: 适配 X 撤销全部 data-testid 的改版（语义锚点 + snowflake 反推时间）。\n\n" +
   "安装（ego / Chrome / Edge 通用）:\n" +
   "1. 打开 chrome://extensions （ego 里地址栏输入即可）\n" +
   "2. 右上角打开「开发者模式」\n" +
