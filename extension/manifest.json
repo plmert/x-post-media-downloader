@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "X 帖子媒体一键下载",
+  "short_name": "XMediaBtn",
+  "version": "1.3.0",
+  "description": "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存原始格式最高清图片与最高码率视频。适配 2026-12 X 撤销 data-testid 改版。",
+  "permissions": [
+    "downloads"
+  ],
+  "host_permissions": [],
+  "background": {
+    "service_worker": "extension-background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "content-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "extension-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED",
+      "all_frames": false
+    }
+  ]
+}
