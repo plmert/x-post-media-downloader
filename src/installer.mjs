@@ -7,6 +7,9 @@ export const installer = () => {
   const D = (window.__egoDl = {
     on: true, clicks: 0, lastError: null, buttons: 0,
     pending: null, bridgeAck: false, lastCaptured: 0,
+    // 自愈：认路失败连续计数 + 本页只请求一次 + 最近一次快照摘要
+    snapFailStreak: 0, snapRequested: false, lastSnapshot: null,
+    snapResult: null,
   });
   const DL_MARKER = "EGO_DL_V2";
 
@@ -459,6 +462,77 @@ export const installer = () => {
     return out;
   };
 
+  // ---------- 7. 自愈：认路失败时留一张 DOM 快照 ----------
+  // 判据：页面上明明有推文流特征（/status/ 链接 + role=group），但 findArticles()
+  // 一条都认不出来 —— 说明 X 又换了认路方式。连续 5 次（约 4.5s）都如此才
+  // 触发，避免首屏渲染中的误报。快照交给 bridge → background 落盘，结构签名
+  // 去重保证「同一种改版」只留一份，不刷屏。
+  const looksLikeTimeline = () =>
+    document.querySelectorAll('a[href*="/status/"]').length >= 1 &&
+    document.querySelectorAll('[role="group"]').length >= 1;
+
+  const collectSnapshot = () => {
+    const articles = [...document.querySelectorAll("article")];
+    const testidFreq = {};
+    for (const el of document.querySelectorAll("[data-testid]")) {
+      const t = el.getAttribute("data-testid") || "";
+      testidFreq[t] = (testidFreq[t] || 0) + 1;
+    }
+    const groups = [...document.querySelectorAll('[role="group"]')];
+    const labels = [...document.querySelectorAll("[aria-label]")]
+      .slice(0, 80)
+      .map((e) => e.getAttribute("aria-label"));
+    const statusLinks = [...document.querySelectorAll('a[href*="/status/"]')]
+      .slice(0, 12)
+      .map((a) => a.getAttribute("href"));
+    const first = articles[0];
+    return {
+      version: "1.4.0",
+      capturedAt: new Date().toISOString(),
+      url: location.href,
+      articleCount: articles.length,
+      recognizedCount: findArticles().length,
+      groupCount: groups.length,
+      testidFreqSorted: Object.entries(testidFreq).sort((a, b) => b[1] - a[1]).slice(0, 60),
+      articleTestids: articles.slice(0, 8).map((a) => a.getAttribute("data-testid")),
+      firstArticleHTML: first ? first.outerHTML.slice(0, 26000) : "",
+      firstGroupHTML: groups[0] ? groups[0].outerHTML.slice(0, 8000) : "",
+      ariaLabels: labels,
+      statusLinks,
+    };
+  };
+
+  const maybeSelfHeal = () => {
+    if (!EXT_MODE || D.snapRequested) return;
+    if (findArticles().length > 0) { D.snapFailStreak = 0; return; }
+    if (!looksLikeTimeline()) { D.snapFailStreak = 0; return; }
+    D.snapFailStreak++;
+    if (D.snapFailStreak < 5) return;
+    D.snapRequested = true;
+    try {
+      const snap = collectSnapshot();
+      D.lastSnapshot = {
+        at: snap.capturedAt, articleCount: snap.articleCount,
+        groupCount: snap.groupCount, url: snap.url,
+      };
+      window.postMessage(
+        { type: "EGO_SNAPSHOT", marker: DL_MARKER, payload: snap },
+        location.origin,
+      );
+    } catch (e) {
+      D.lastError = "snapshot:" + String(e && e.message ? e.message : e);
+    }
+  };
+
+  // 收到 bridge 回执：把落盘结果记进状态便于诊断
+  if (EXT_MODE) {
+    window.addEventListener("message", (ev) => {
+      const d = ev.data;
+      if (!d || d.marker !== DL_MARKER || d.type !== "EGO_SNAPSHOT_RESULT") return;
+      D.snapResult = { saved: !!d.saved, reason: d.reason || null };
+    });
+  }
+
   const scan = () => {
     let n = 0;
     for (const a of findArticles()) {
@@ -466,10 +540,11 @@ export const installer = () => {
       try { if (makeButton(a)) n++; } catch (e) { D.lastError = String(e && e.message ? e.message : e); }
     }
     D.buttons = n;
+    maybeSelfHeal();
   };
 
-  // 自检接口：Node 侧可用 vm 加载后直接验证去重 / 封面排除
-  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode };
+  // 自检接口：Node 侧可用 vm 加载后直接验证去重 / 封面排除 / 快照采集
+  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline };
 
   scan();
   setInterval(scan, 900);
