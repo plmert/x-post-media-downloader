@@ -500,7 +500,20 @@ export const installer = () => {
   //   - 旧版：article[data-testid="tweet"]
   //   - 新版：article（role=none / class 含 flex flex-col）—— 用「含 status 链接 + 含 role=group」判定是推文
   // 新版 article 可能嵌套（转帖外壳套内层），用 Set 去重并优先保留内层。
+  // v1.4.2：排除「详情页评论区回复」——实测每条回复 article 都包在 div[role="article"]
+  // 里，而主帖/时间线帖没有这层。回复不是独立帖子，不该挂下载按钮。
+  const isReplyArticle = (a) => {
+    let p = a.parentElement;
+    let depth = 0;
+    while (p && depth < 6) {
+      if (p.tagName === "DIV" && p.getAttribute("role") === "article") return true;
+      p = p.parentElement;
+      depth++;
+    }
+    return false;
+  };
   const isTweetArticle = (a) => {
+    if (isReplyArticle(a)) return false;
     const hasStatus = !!a.querySelector('a[href*="/status/"]');
     const hasGroup = !!a.querySelector('[role="group"]');
     const hasMedia = !!a.querySelector("video") ||
@@ -543,7 +556,7 @@ export const installer = () => {
       .map((a) => a.getAttribute("href"));
     const first = articles[0];
     return {
-      version: "1.4.1",
+      version: "1.4.2",
       capturedAt: new Date().toISOString(),
       url: location.href,
       articleCount: articles.length,
@@ -600,7 +613,7 @@ export const installer = () => {
   };
 
   // 自检接口：Node 侧可用 vm 加载后直接验证去重 / 封面排除 / 快照采集
-  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline, isTweetArticle, tweetIdFromArticle, articleAmplifyIds };
+  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline, isTweetArticle, isReplyArticle, tweetIdFromArticle, articleAmplifyIds };
 
   scan();
   setInterval(scan, 900);
