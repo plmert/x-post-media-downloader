@@ -504,9 +504,22 @@
   //   - 旧版：article[data-testid="tweet"]
   //   - 新版：article（role=none / class 含 flex flex-col）—— 用「含 status 链接 + 含 role=group」判定是推文
   // 新版 article 可能嵌套（转帖外壳套内层），用 Set 去重并优先保留内层。
-  // v1.4.2：排除「详情页评论区回复」——实测每条回复 article 都包在 div[role="article"]
-  // 里，而主帖/时间线帖没有这层。回复不是独立帖子，不该挂下载按钮。
+  // v1.4.3：详情页只保留「URL 焦点帖子」本身，排除回复——
+  // 时间线每条 article 也都包在 div[role=article] 里，不能按 wrapper 排除；
+  // 详情页 /user/status/<id> 中主帖的 status id 必等于 URL 焦点 id，回复 id 都不同。
+  const statusIdOf = (a) => {
+    const link = a.querySelector('a[href*="/status/"]');
+    const m = link ? /\/status\/(\d+)/.exec(link.getAttribute("href") || "") : null;
+    return m ? m[1] : "";
+  };
+  const focalIdOfPage = () => {
+    const m = /\/status\/(\d+)/.exec(String((location && location.pathname) || ""));
+    return m ? m[1] : "";
+  };
   const isReplyArticle = (a) => {
+    const focal = focalIdOfPage();
+    if (!focal) return false; // 时间线/个人页/搜索页：不做详情页回复排除
+    // 详情页里回复（含无 status 链接的推广回复）都包在 div[role=article] 中
     let p = a.parentElement;
     let depth = 0;
     while (p && depth < 6) {
@@ -514,7 +527,9 @@
       p = p.parentElement;
       depth++;
     }
-    return false;
+    const own = statusIdOf(a);
+    if (!own) return false; // 详情页主帖若本身无 status 链接（如部分视频帖）也要保留
+    return own !== focal;
   };
   const isTweetArticle = (a) => {
     if (isReplyArticle(a)) return false;
@@ -560,7 +575,7 @@
       .map((a) => a.getAttribute("href"));
     const first = articles[0];
     return {
-      version: "1.4.2",
+      version: "1.4.3",
       capturedAt: new Date().toISOString(),
       url: location.href,
       articleCount: articles.length,
