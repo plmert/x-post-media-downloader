@@ -48,7 +48,7 @@ vm.runInContext(code, ctx, { filename: "content-main.js" });
 
 const D = ctx.window.__egoDl;
 assert(D && D.on, "installer 未执行");
-const { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, isTweetArticle, isReplyArticle, tweetIdFromArticle } = D.debug;
+const { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, isTweetArticle, isReplyArticle, isEngagementGroup, tweetIdFromArticle } = D.debug;
 const cases = [];
 const check = (name, fn) => {
   fn();
@@ -255,10 +255,30 @@ check("reply-articles-excluded", () => {
   delete ctx.location.pathname;
 });
 
+// v1.4.4：视频播放器容器也是 role=group，不能被当成操作栏
+check("video-player-group-not-actionbar", () => {
+  const mediaGroup = {
+    querySelector() { return null; },
+    querySelectorAll(sel) {
+      if (sel === 'button,[role="button"],a') return [
+        { getAttribute: () => "暂停" },
+        { getAttribute: () => "查看媒体" },
+      ];
+      return [];
+    },
+  };
+  const actionGroup = {
+    querySelector(sel) { return sel === "[data-engagement-action]" ? {} : null; },
+    querySelectorAll() { return []; },
+  };
+  assert.equal(isEngagementGroup(mediaGroup), false, "视频播放器容器被当成操作栏");
+  assert.equal(isEngagementGroup(actionGroup), true, "真实操作栏未被识别");
+});
+
 // 扩展产物结构 + 桥 ACK / 后台超时保护
 check("extension-structure", () => {
   assert(code.includes("const EXT_MODE = true;"), "EXT_MODE 未切换");
-  assert.equal(manifest.version, "1.4.3");
+  assert.equal(manifest.version, "1.4.4");
   assert(manifest.permissions.includes("downloads"));
   assert(manifest.permissions.includes("storage"), "缺少 storage 权限（自愈签名去重依赖它）");
   assert(manifest.background && manifest.background.service_worker === "extension-background.js");
@@ -277,7 +297,7 @@ check("selfheal-snapshot-fields", () => {
                    "firstGroupHTML", "ariaLabels", "statusLinks"]) {
     assert(k in snap, "快照缺字段 " + k);
   }
-  assert.equal(snap.version, "1.4.3");
+  assert.equal(snap.version, "1.4.4");
   assert(Array.isArray(snap.testidFreqSorted) && Array.isArray(snap.ariaLabels));
 });
 
