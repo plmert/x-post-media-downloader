@@ -39,8 +39,8 @@ const manifest = {
   manifest_version: 3,
   name: "X 帖子媒体一键下载",
   short_name: "XMediaBtn",
-  version: "1.4.1",
-  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存原始格式最高清图片与最高码率视频。v1.4.1 修复无 status 链接的视频帖不显示按钮；保留自愈快照。",
+  version: "1.4.2",
+  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存最高画质图片与视频。v1.4.2 排除详情页评论区回复误挂按钮；保留无 status 视频帖支持与自愈快照。",
   permissions: ["downloads", "storage"],
   host_permissions: [],
   background: { service_worker: "extension-background.js" },
@@ -64,7 +64,9 @@ const manifest = {
 await fs.writeFile(path.join(EXT, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
 
 const readme =
-  "X 帖子媒体一键下载 — MV3 扩展 v1.4.1\n\n" +
+  "X 帖子媒体一键下载 — MV3 扩展 v1.4.2\n\n" +
+  "v1.4.2 (2026-12-18): 排除帖子详情页的评论区回复误挂下载按钮\n" +
+  "（回复 article 包在 div[role=article] 里，主帖/时间线帖没有这层）。\n" +
   "v1.4.1 (2026-12-18): 修复部分视频帖没有 /status/ 链接时不显示按钮；\n" +
   "改用视频封面 amplify_video_thumb ID 反查 tweetId，并允许有媒体+操作栏的 article 通过识别。\n" +
   "v1.4.0 (2026-12-13): 新增自愈 —— X 若再次改版导致认不出推文，\n" +
