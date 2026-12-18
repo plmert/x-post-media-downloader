@@ -34,6 +34,43 @@
     return String(kind || "?") + ":" + u;
   };
 
+  // X 的部分视频帖（尤其推广视频）没有 /status/<id> 链接，但视频封面仍带
+  // amplify_video_thumb/<mediaId>。用它和 GraphQL 捕获记录反查，可补回 tweetId。
+  const amplifyIdFromUrl = (u) => {
+    const m = /\/(?:amplify_video_thumb|amplify_video|ext_tw_video)\/(\d+)/.exec(String(u || ""));
+    return m ? m[1] : null;
+  };
+  const articleAmplifyIds = (article) => {
+    const ids = new Set();
+    for (const v of article.querySelectorAll("video")) {
+      const id = amplifyIdFromUrl(v.poster || "");
+      if (id) ids.add(id);
+    }
+    for (const img of article.querySelectorAll('img[src*="amplify_video_thumb"]')) {
+      const id = amplifyIdFromUrl(img.src || "");
+      if (id) ids.add(id);
+    }
+    return [...ids];
+  };
+  const tweetIdFromArticle = (article) => {
+    const link = article.querySelector('a[href*="/status/"]');
+    if (link) {
+      const m = /\/([^/]+)\/status\/(\d+)/.exec(link.getAttribute("href") || "");
+      if (m) return m[2];
+    }
+    const S = window.__egoSniffer;
+    if (S && Array.isArray(S.media)) {
+      for (const aid of articleAmplifyIds(article)) {
+        const hit = S.media.find((m) => {
+          const u = String((m && m.url) || "");
+          return u.includes("/amplify_video/" + aid + "/") || u.includes("/ext_tw_video/" + aid + "/");
+        });
+        if (hit && hit.tweetId) return hit.tweetId;
+      }
+    }
+    return "";
+  };
+
   // 最高清图片：保留原始 format + name=orig，不把 PNG/WebP 硬转 JPG
   const photoUrl = (raw) => {
     const u = String(raw || "");
@@ -205,6 +242,13 @@
       const m = /\/([^/]+)\/status\/(\d+)/.exec(link.getAttribute("href") || "");
       if (m) { handle = m[1]; id = m[2]; }
     }
+    // 无 status 链接的视频帖：用封面 mediaId 反查 tweetId；作者链接也做兜底
+    if (!id) id = tweetIdFromArticle(article);
+    if (!handle) {
+      const a = article.querySelector('a[href^="/"]');
+      const hm = a ? /^\/([A-Za-z0-9_]{1,15})\/?$/.exec(a.getAttribute("href") || "") : null;
+      if (hm && !["home", "explore", "notifications", "messages", "i", "search"].includes(hm[1])) handle = hm[1];
+    }
     // 作者：旧版 User-Name；新版用 dir=auto + font-semibold 的显示名容器
     const un = article.querySelector('[data-testid="User-Name"]') ||
                article.querySelector('[dir="auto"].font-semibold');
@@ -258,7 +302,13 @@
         const m = /\/status\/(\d+)/.exec(a.getAttribute("href") || "");
         if (m) ids.add(m[1]);
       }
-      const matched = S.media.filter((m) => m.tweetId && ids.has(m.tweetId));
+      const amplifyIds = articleAmplifyIds(article);
+      const matched = S.media.filter((m) => {
+        if (m.tweetId && ids.has(m.tweetId)) return true;
+        const u = String((m && m.url) || "");
+        return amplifyIds.some((aid) =>
+          u.includes("/amplify_video/" + aid + "/") || u.includes("/ext_tw_video/" + aid + "/"));
+      });
       if (matched.length) matched.forEach(push);
       else if (id) S.media.filter((m) => !m.tweetId).forEach(push);
     }
@@ -454,14 +504,20 @@
   //   - 旧版：article[data-testid="tweet"]
   //   - 新版：article（role=none / class 含 flex flex-col）—— 用「含 status 链接 + 含 role=group」判定是推文
   // 新版 article 可能嵌套（转帖外壳套内层），用 Set 去重并优先保留内层。
+  const isTweetArticle = (a) => {
+    const hasStatus = !!a.querySelector('a[href*="/status/"]');
+    const hasGroup = !!a.querySelector('[role="group"]');
+    const hasMedia = !!a.querySelector("video") ||
+      !!a.querySelector('img[src*="pbs.twimg.com/media/"]') ||
+      !!a.querySelector('img[src*="amplify_video_thumb"]');
+    return hasGroup && (hasStatus || hasMedia);
+  };
   const findArticles = () => {
     const out = [];
     const legacy = [...document.querySelectorAll('article[data-testid="tweet"]')];
     if (legacy.length) return legacy;
     for (const a of document.querySelectorAll("article")) {
-      const hasStatus = !!a.querySelector('a[href*="/status/"]');
-      const hasGroup = !!a.querySelector('[role="group"]');
-      if (hasStatus && hasGroup) out.push(a);
+      if (isTweetArticle(a)) out.push(a);
     }
     return out;
   };
@@ -491,7 +547,7 @@
       .map((a) => a.getAttribute("href"));
     const first = articles[0];
     return {
-      version: "1.4.0",
+      version: "1.4.1",
       capturedAt: new Date().toISOString(),
       url: location.href,
       articleCount: articles.length,
@@ -548,7 +604,7 @@
   };
 
   // 自检接口：Node 侧可用 vm 加载后直接验证去重 / 封面排除 / 快照采集
-  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline };
+  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline, isTweetArticle, tweetIdFromArticle, articleAmplifyIds };
 
   scan();
   setInterval(scan, 900);
