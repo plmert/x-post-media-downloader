@@ -48,7 +48,7 @@ vm.runInContext(code, ctx, { filename: "content-main.js" });
 
 const D = ctx.window.__egoDl;
 assert(D && D.on, "installer 未执行");
-const { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode } = D.debug;
+const { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, isTweetArticle, tweetIdFromArticle } = D.debug;
 const cases = [];
 const check = (name, fn) => {
   fn();
@@ -184,10 +184,44 @@ check("mixed-quote-post-ids", () => {
   assert(!items.some((x) => x.url.includes("OTHER")), "串到别的帖子了");
 });
 
+// v1.4.1：无 /status/ 链接的视频帖也要认出，并用封面 mediaId 反查 tweetId
+check("video-without-status-link", () => {
+  const tid = "2118857513164742980";
+  ctx.window.__egoSniffer.media = [
+    { kind: "video", tweetId: tid, url: "https://video.twimg.com/amplify_video/9/vid/avc1/1280x720/v.mp4" },
+  ];
+  ctx.window.__egoSniffer.covers = {};
+  const video = { poster: "https://pbs.twimg.com/amplify_video_thumb/9/img/cover.jpg" };
+  const art = {
+    querySelector(sel) {
+      if (sel === "video") return video;
+      if (sel === '[role="group"]') return {};
+      if (sel === 'a[href^="/"]') return { getAttribute: () => "/someone" };
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === "video") return [video];
+      if (sel.includes('img[src*="amplify_video_thumb"]')) return [];
+      if (sel.includes('img[src*="pbs.twimg.com/media/"]')) return [];
+      if (sel.includes("/status/")) return [];
+      return [];
+    },
+  };
+  assert.equal(isTweetArticle(art), true, "无 status 视频帖未被识别");
+  assert.equal(tweetIdFromArticle(art), tid, "封面 mediaId 未反查到 tweetId");
+  const items = mediaFor(art, "");
+  assert.equal(items.length, 1, "无 status 视频帖未捕获媒体");
+  assert.equal(items[0].kind, "video");
+  const m = meta(art);
+  assert.equal(m.id, tid);
+  assert.equal(m.author, "@someone");
+  assert(!m.base.includes("unknown-time"), "未用 snowflake 反推时间");
+});
+
 // 扩展产物结构 + 桥 ACK / 后台超时保护
 check("extension-structure", () => {
   assert(code.includes("const EXT_MODE = true;"), "EXT_MODE 未切换");
-  assert.equal(manifest.version, "1.4.0");
+  assert.equal(manifest.version, "1.4.1");
   assert(manifest.permissions.includes("downloads"));
   assert(manifest.permissions.includes("storage"), "缺少 storage 权限（自愈签名去重依赖它）");
   assert(manifest.background && manifest.background.service_worker === "extension-background.js");
@@ -206,7 +240,7 @@ check("selfheal-snapshot-fields", () => {
                    "firstGroupHTML", "ariaLabels", "statusLinks"]) {
     assert(k in snap, "快照缺字段 " + k);
   }
-  assert.equal(snap.version, "1.4.0");
+  assert.equal(snap.version, "1.4.1");
   assert(Array.isArray(snap.testidFreqSorted) && Array.isArray(snap.ariaLabels));
 });
 
