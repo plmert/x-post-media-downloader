@@ -433,10 +433,36 @@
   };
 
   // ---------- 6. 造按钮：clone X 自己的 action 容器，插到红框位置 ----------
+  // 视频帖的 article 里，视频播放器容器本身也是 role=group（含 暂停/播放/查看媒体 按钮），
+  // 不能当操作栏。用互动语义（回复/转帖/点赞/书签/分享/analytics）精准识别操作栏。
+  const ENGAGE_RE = /回复|转帖|点赞|书签|分享|reply|repost|like|bookmark|share/i;
+  const isVisibleUi = (el) => {
+    try {
+      if (!el) return false;
+      const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (cs && (cs.display === "none" || cs.visibility === "hidden")) return false;
+      if (el.getBoundingClientRect) {
+        const r = el.getBoundingClientRect();
+        if (r && (r.width > 0 || r.height > 0)) return true;
+      }
+      return !cs || (cs.display !== "none" && cs.visibility !== "hidden");
+    } catch (e) { return true; }
+  };
+  const isEngagementGroup = (g) => {
+    if (!g) return false;
+    if (g.querySelector("[data-engagement-action]")) return true;
+    if (g.querySelector('a[href*="/analytics"]')) return true;
+    if (g.querySelector('[data-testid="bookmark"]')) return true;
+    for (const b of g.querySelectorAll('button,[role="button"],a')) {
+      const a = (b.getAttribute && b.getAttribute("aria-label")) || "";
+      if (ENGAGE_RE.test(a)) return true;
+    }
+    return false;
+  };
   const makeButton = (article) => {
-    // 新版 X 一个 article 里可能有多个 role=group（如转帖外壳 + 内层），
-    // 选「子元素最多且含 analytics 链接」的那个作为操作栏，避免插错到转帖头。
-    let groups = [...article.querySelectorAll('[role="group"]')];
+    const allGroups = [...article.querySelectorAll('[role="group"]')];
+    let groups = allGroups.filter(isEngagementGroup);
+    if (!groups.length) groups = allGroups.filter((g) => !g.querySelector("video"));
     const withAnalytics = groups.filter((g) => g.querySelector('a[href*="/analytics"]'));
     if (withAnalytics.length) groups = withAnalytics;
     let group = null;
@@ -445,9 +471,13 @@
     }
     if (!group || group.querySelector('[data-testid="ego-download"]')) return false;
     const kids = [...group.children];
-    // 模板：从前往后找第一个含 button/role=button/a 的子容器（新版首个可能是 Grok 等），
-    // 找不到就退回 kids[0]。
-    let template = kids.find((k) => k.querySelector("button,[role=button],a")) || kids[0];
+    // 模板：优先选当前可见的 button/role=button/a 所在子容器（避免克隆 lg:hidden 移动端按钮）
+    let template = null;
+    for (const k of kids) {
+      const cand = k.querySelector ? k.querySelector("button,[role=button],a") : null;
+      if (cand && isVisibleUi(cand)) { template = k; break; }
+    }
+    if (!template) template = kids.find((k) => k.querySelector("button,[role=button],a")) || kids[0];
     if (!template) return false;
 
     const wrap = template.cloneNode(true);
@@ -494,6 +524,13 @@
       const bm = kids.findIndex(isBookmark);
       if (bm >= 0) group.insertBefore(wrap, kids[bm]);
       else group.appendChild(wrap);
+    }
+    // 兜底：若克隆到的按钮因响应式 class 被隐藏，摘掉 hidden 类强制显示
+    if (!isVisibleUi(btn)) {
+      try {
+        btn.classList.remove("hidden", "lg:hidden", "max-lg:hidden");
+        btn.style.display = "flex";
+      } catch (e) {}
     }
     return true;
   };
@@ -575,7 +612,7 @@
       .map((a) => a.getAttribute("href"));
     const first = articles[0];
     return {
-      version: "1.4.3",
+      version: "1.4.4",
       capturedAt: new Date().toISOString(),
       url: location.href,
       articleCount: articles.length,
@@ -632,7 +669,7 @@
   };
 
   // 自检接口：Node 侧可用 vm 加载后直接验证去重 / 封面排除 / 快照采集
-  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline, isTweetArticle, isReplyArticle, tweetIdFromArticle, articleAmplifyIds };
+  D.debug = { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, collectSnapshot, looksLikeTimeline, isTweetArticle, isReplyArticle, isEngagementGroup, isVisibleUi, tweetIdFromArticle, articleAmplifyIds };
 
   scan();
   setInterval(scan, 900);
