@@ -218,40 +218,47 @@ check("video-without-status-link", () => {
   assert(!m.base.includes("unknown-time"), "未用 snowflake 反推时间");
 });
 
-// v1.4.2：详情页评论区回复（article 包在 div[role=article] 里）不得被识别为帖子
+// v1.4.3：仅在帖子详情页排除回复（按 URL 焦点 id），时间线全部保留
 check("reply-articles-excluded", () => {
-  // 构造祖先链：article -> div[role=article] -> ...
-  const wrapper = { tagName: "DIV", getAttribute: (k) => (k === "role" ? "article" : null), parentElement: null };
-  const reply = {
-    parentElement: wrapper,
+  const mk = (href, wrapped) => ({
+    parentElement: wrapped
+      ? { tagName: "DIV", getAttribute: (k) => (k === "role" ? "article" : null), parentElement: null }
+      : null,
     querySelector(sel) {
-      if (sel.includes("/status/")) return { getAttribute: () => "/someone/status/2118857513164742980" };
+      if (sel.includes("/status/")) return { getAttribute: () => href };
       if (sel === '[role="group"]') return {};
       return null;
     },
     querySelectorAll() { return []; },
-  };
-  assert.equal(isReplyArticle(reply), true, "回复 article 未被识别");
-  assert.equal(isTweetArticle(reply), false, "回复 article 仍被当成帖子挂按钮");
+  });
 
-  // 主帖：祖先里没有 div[role=article]，应正常通过
-  const main = {
-    parentElement: { tagName: "DIV", getAttribute: () => null, parentElement: null },
-    querySelector(sel) {
-      if (sel.includes("/status/")) return { getAttribute: () => "/someone/status/2118857513164742980" };
-      if (sel === '[role="group"]') return {};
-      return null;
-    },
-    querySelectorAll() { return []; },
-  };
+  // 详情页：主帖 id == URL 焦点 id -> 保留；回复 id != 焦点 id -> 排除
+  ctx.location.pathname = "/someone/status/111";
+  const main = mk("/someone/status/111", false);
+  const reply = mk("/someone/status/222", true);
   assert.equal(isReplyArticle(main), false, "主帖被误判为回复");
   assert.equal(isTweetArticle(main), true, "主帖未被识别");
+  assert.equal(isReplyArticle(reply), true, "回复 article 未被排除");
+  assert.equal(isTweetArticle(reply), false, "回复 article 仍被当成帖子挂按钮");
+
+  // 详情页里无 status 的推广回复同样包在 wrapper 中，也要排除
+  const promoReply = mk("", true);
+  assert.equal(isTweetArticle(promoReply), false, "无 status 详情页回复未被排除");
+  // 详情页主帖若本身无 status（部分视频帖），不包 wrapper，应保留
+  const mainNoStatus = mk("", false);
+  assert.equal(isReplyArticle(mainNoStatus), false, "无 status 主帖被误判为回复");
+
+  // 时间线：每条 article 都包在 div[role=article] 里，不能因此误杀
+  ctx.location.pathname = "/home";
+  assert.equal(isReplyArticle(reply), false, "时间线 article 被误判为回复");
+  assert.equal(isTweetArticle(reply), true, "时间线帖子未被识别（v1.4.2 回归）");
+  delete ctx.location.pathname;
 });
 
 // 扩展产物结构 + 桥 ACK / 后台超时保护
 check("extension-structure", () => {
   assert(code.includes("const EXT_MODE = true;"), "EXT_MODE 未切换");
-  assert.equal(manifest.version, "1.4.2");
+  assert.equal(manifest.version, "1.4.3");
   assert(manifest.permissions.includes("downloads"));
   assert(manifest.permissions.includes("storage"), "缺少 storage 权限（自愈签名去重依赖它）");
   assert(manifest.background && manifest.background.service_worker === "extension-background.js");
@@ -270,7 +277,7 @@ check("selfheal-snapshot-fields", () => {
                    "firstGroupHTML", "ariaLabels", "statusLinks"]) {
     assert(k in snap, "快照缺字段 " + k);
   }
-  assert.equal(snap.version, "1.4.2");
+  assert.equal(snap.version, "1.4.3");
   assert(Array.isArray(snap.testidFreqSorted) && Array.isArray(snap.ariaLabels));
 });
 
