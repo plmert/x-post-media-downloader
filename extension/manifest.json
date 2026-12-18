@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "X 帖子媒体一键下载",
   "short_name": "XMediaBtn",
-  "version": "1.4.2",
-  "description": "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存最高画质图片与视频。v1.4.2 排除详情页评论区回复误挂按钮；保留无 status 视频帖支持与自愈快照。",
+  "version": "1.4.3",
+  "description": "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存最高画质图片与视频。v1.4.3 修复时间线按钮消失：详情页只按 URL 焦点 id 排除回复，时间线全部保留。",
   "permissions": [
     "downloads",
     "storage"
