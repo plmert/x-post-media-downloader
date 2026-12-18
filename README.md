@@ -57,7 +57,7 @@
 # 重新构建产物（会覆盖 extension/ 下的生成文件）
 node src/build-extension.mjs
 
-# 运行数据层自检（应输出 SELFTEST_PASS 13/13）
+# 运行数据层自检（应输出 SELFTEST_PASS 14/14）
 node src/test-media-logic.mjs
 ```
 
@@ -66,6 +66,8 @@ node src/test-media-logic.mjs
 X 在 2026 年 12 月撤销了整套 `data-testid`，导致基于 `article[data-testid="tweet"]` 等标识定位的旧版下载扩展集体失效。v1.3.0 起，按钮定位改为语义锚点（`article` + `role=group` + `/status/` 链接 + `aria-label`），并对新旧 DOM 做了双兼容。v1.4.0 增加了自愈兜底：一旦连语义锚点也失效（X 又改版），会连续多次确认后自动导出 DOM 快照（含 HTML 结构、testid 分布、aria-label 清单等），据此可在不联网探测的情况下快速适配。快照结构签名去重，同一种改版只导一份。
 
 v1.4.1 修复了部分视频帖（尤其推广视频）没有 `/status/<id>` 链接时不显示按钮的问题：识别逻辑改为「有操作栏 + 有视频/图片媒体」即可通过，并从视频封面的 `amplify_video_thumb/<mediaId>` 反查推文 ID，保证没有状态链接的视频帖也能下载。
+
+v1.4.2 修复了帖子详情页的评论区里，每条回复也被误挂下载按钮的问题：实测回复的 `<article>` 都被包在 `<div role="article">` 容器里，而主帖和时间线帖子没有这层，据此精确排除回复，不影响正常下载。
 
 ## License
 
