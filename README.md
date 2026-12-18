@@ -57,7 +57,7 @@
 # 重新构建产物（会覆盖 extension/ 下的生成文件）
 node src/build-extension.mjs
 
-# 运行数据层自检（应输出 SELFTEST_PASS 14/14）
+# 运行数据层自检（应输出 SELFTEST_PASS 15/15）
 node src/test-media-logic.mjs
 ```
 
@@ -68,6 +68,8 @@ X 在 2026 年 12 月撤销了整套 `data-testid`，导致基于 `article[data-
 v1.4.1 修复了部分视频帖（尤其推广视频）没有 `/status/<id>` 链接时不显示按钮的问题：识别逻辑改为「有操作栏 + 有视频/图片媒体」即可通过，并从视频封面的 `amplify_video_thumb/<mediaId>` 反查推文 ID，保证没有状态链接的视频帖也能下载。
 
 v1.4.2 尝试修复帖子详情页的评论区回复误挂下载按钮，但“按 `div[role=article]` 包裹排除”的规则同时误伤了时间线，导致所有帖子按钮消失。v1.4.3 改为语义化判据：只有在 URL 是帖子详情页（`/user/status/<id>`）时，才只保留焦点帖子并排除回复；时间线/个人页不按 wrapper 排除，所有帖子恢复按钮。
+
+v1.4.4 修复视频帖按钮“DOM 里存在但看不见”的问题：视频播放器容器本身也是 `role=group`，旧逻辑会误把它当操作栏，并克隆其中的 `lg:hidden` 移动端按钮。现在按互动语义（`data-engagement-action`、analytics、书签、回复/转帖/点赞/分享）精准识别操作栏，模板优先选择当前可见的按钮。
 
 ## License
 
