@@ -39,8 +39,8 @@ const manifest = {
   manifest_version: 3,
   name: "X 帖子媒体一键下载",
   short_name: "XMediaBtn",
-  version: "1.4.0",
-  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存原始格式最高清图片与最高码率视频。v1.4.0 新增自愈：X 再改版时自动留 DOM 快照。",
+  version: "1.4.1",
+  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存原始格式最高清图片与最高码率视频。v1.4.1 修复无 status 链接的视频帖不显示按钮；保留自愈快照。",
   permissions: ["downloads", "storage"],
   host_permissions: [],
   background: { service_worker: "extension-background.js" },
@@ -64,7 +64,9 @@ const manifest = {
 await fs.writeFile(path.join(EXT, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
 
 const readme =
-  "X 帖子媒体一键下载 — MV3 扩展 v1.4.0\n\n" +
+  "X 帖子媒体一键下载 — MV3 扩展 v1.4.1\n\n" +
+  "v1.4.1 (2026-12-18): 修复部分视频帖没有 /status/ 链接时不显示按钮；\n" +
+  "改用视频封面 amplify_video_thumb ID 反查 tweetId，并允许有媒体+操作栏的 article 通过识别。\n" +
   "v1.4.0 (2026-12-13): 新增自愈 —— X 若再次改版导致认不出推文，\n" +
   "自动把当前 DOM 结构快照存到「下载目录/X媒体/诊断/」，\n" +
   "方便据此快速适配。同一种结构只留一份，不会刷屏。\n" +
