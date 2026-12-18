@@ -39,8 +39,8 @@ const manifest = {
   manifest_version: 3,
   name: "X 帖子媒体一键下载",
   short_name: "XMediaBtn",
-  version: "1.4.3",
-  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存最高画质图片与视频。v1.4.3 修复时间线按钮消失：详情页只按 URL 焦点 id 排除回复，时间线全部保留。",
+  version: "1.4.4",
+  description: "在 X 帖子操作栏注入下载按钮，按 @账号_时间[_帖子标题] 命名，保存最高画质图片与视频。v1.4.4 修复视频帖按钮被插进播放器容器并被 lg:hidden 隐藏的问题。",
   permissions: ["downloads", "storage"],
   host_permissions: [],
   background: { service_worker: "extension-background.js" },
@@ -64,7 +64,9 @@ const manifest = {
 await fs.writeFile(path.join(EXT, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
 
 const readme =
-  "X 帖子媒体一键下载 — MV3 扩展 v1.4.3\n\n" +
+  "X 帖子媒体一键下载 — MV3 扩展 v1.4.4\n\n" +
+  "v1.4.4 (2026-12-18): 视频帖的 role=group 播放器容器不再被误当操作栏；\n" +
+  "操作栏按互动语义识别（回复/转帖/点赞/书签/分享/analytics），模板优先选可见按钮。\n" +
   "v1.4.3 (2026-12-18): 修正 v1.4.2 时间线按钮全消失的问题；\n" +
   "详情页只保留 URL 焦点帖子（/user/status/<id>），按 id 精确排除回复；\n" +
   "时间线/个人页不按 wrapper 排除，所有帖子恢复按钮。\n" +
