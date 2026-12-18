@@ -48,7 +48,7 @@ vm.runInContext(code, ctx, { filename: "content-main.js" });
 
 const D = ctx.window.__egoDl;
 assert(D && D.on, "installer 未执行");
-const { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, isTweetArticle, tweetIdFromArticle } = D.debug;
+const { mediaKey, mediaFor, meta, fileNames, photoUrl, extFor, variantScore, collectNode, isTweetArticle, isReplyArticle, tweetIdFromArticle } = D.debug;
 const cases = [];
 const check = (name, fn) => {
   fn();
@@ -218,10 +218,40 @@ check("video-without-status-link", () => {
   assert(!m.base.includes("unknown-time"), "未用 snowflake 反推时间");
 });
 
+// v1.4.2：详情页评论区回复（article 包在 div[role=article] 里）不得被识别为帖子
+check("reply-articles-excluded", () => {
+  // 构造祖先链：article -> div[role=article] -> ...
+  const wrapper = { tagName: "DIV", getAttribute: (k) => (k === "role" ? "article" : null), parentElement: null };
+  const reply = {
+    parentElement: wrapper,
+    querySelector(sel) {
+      if (sel.includes("/status/")) return { getAttribute: () => "/someone/status/2118857513164742980" };
+      if (sel === '[role="group"]') return {};
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  assert.equal(isReplyArticle(reply), true, "回复 article 未被识别");
+  assert.equal(isTweetArticle(reply), false, "回复 article 仍被当成帖子挂按钮");
+
+  // 主帖：祖先里没有 div[role=article]，应正常通过
+  const main = {
+    parentElement: { tagName: "DIV", getAttribute: () => null, parentElement: null },
+    querySelector(sel) {
+      if (sel.includes("/status/")) return { getAttribute: () => "/someone/status/2118857513164742980" };
+      if (sel === '[role="group"]') return {};
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  assert.equal(isReplyArticle(main), false, "主帖被误判为回复");
+  assert.equal(isTweetArticle(main), true, "主帖未被识别");
+});
+
 // 扩展产物结构 + 桥 ACK / 后台超时保护
 check("extension-structure", () => {
   assert(code.includes("const EXT_MODE = true;"), "EXT_MODE 未切换");
-  assert.equal(manifest.version, "1.4.1");
+  assert.equal(manifest.version, "1.4.2");
   assert(manifest.permissions.includes("downloads"));
   assert(manifest.permissions.includes("storage"), "缺少 storage 权限（自愈签名去重依赖它）");
   assert(manifest.background && manifest.background.service_worker === "extension-background.js");
@@ -240,7 +270,7 @@ check("selfheal-snapshot-fields", () => {
                    "firstGroupHTML", "ariaLabels", "statusLinks"]) {
     assert(k in snap, "快照缺字段 " + k);
   }
-  assert.equal(snap.version, "1.4.1");
+  assert.equal(snap.version, "1.4.2");
   assert(Array.isArray(snap.testidFreqSorted) && Array.isArray(snap.ariaLabels));
 });
 
